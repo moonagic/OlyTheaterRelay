@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="OlyTheaterRelay — 面向 OlyTheater 的 TMDB 只读中转服务，提供防重放签名与高命中缓存。">
+  <title>OlyTheaterRelay · TMDB 只读中转服务</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="spotlight" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="回到顶部">
+      <span class="brand-mark" aria-hidden="true">O</span>
+      <span class="brand-text">OlyTheater<em>Relay</em></span>
+    </a>
+    <nav class="nav" aria-label="页面导航">
+      <a href="#modes">接入模式</a>
+      <a href="#signing">签名协议</a>
+      <a href="#routes">接口目录</a>
+      <a href="#images">图片尺寸</a>
+      <a href="#errors">错误处理</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow"><span class="eyebrow-line"></span>TMDB Read-Only Relay · Self-Hosted</p>
+        <h1>为 OlyTheater 而生的<br><em>签名中转服务</em></h1>
+        <p class="lede">严格防重放、高命中缓存、图片加速。单个二进制、零外部依赖，部署在你自己的服务器上。</p>
+
+        <div class="hero-actions">
+          <div class="endpoint">
+            <span class="endpoint-label">Base URL</span>
+            <code id="base-url">—</code>
+            <button class="copy-btn" type="button" data-copy-target="base-url">复制</button>
+          </div>
+          <div class="status-pill" id="status-pill" data-state="checking" role="status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="status-text">正在探测服务状态…</span>
+          </div>
+        </div>
+
+        <dl class="hero-stats">
+          <div><dt>13</dt><dd>白名单 TMDB 路由</dd></div>
+          <div><dt>±60s</dt><dd>时间窗 + 一次性 Nonce</dd></div>
+          <div><dt>HMAC</dt><dd>SHA-256 常量时间验签</dd></div>
+          <div><dt>2 级</dt><dd>内存 + 磁盘缓存</dd></div>
+        </dl>
+      </div>
+      <div class="hero-frame" aria-hidden="true">
+        <div class="frame-line"></div>
+        <div class="frame-line"></div>
+        <div class="frame-line"></div>
+      </div>
+    </section>
+
+    <section id="modes" class="section">
+      <div class="section-head">
+        <p class="section-kicker">01 — Modes</p>
+        <h2>三档客户端模式</h2>
+        <p class="section-lede">开箱即用的同时，不把用户锁死在官方中转上。</p>
+      </div>
+      <div class="mode-grid">
+        <article class="mode-card is-primary">
+          <div class="mode-tag">默认开启</div>
+          <h3>官方中转</h3>
+          <p>指向 <code>https://&lt;custom-domain&gt;</code>，使用本页定义的防重放签名协议，无需用户申请 TMDB Key。</p>
+          <span class="mode-code">officialRelay</span>
+        </article>
+        <article class="mode-card">
+          <div class="mode-tag">可选</div>
+          <h3>自定义中转</h3>
+          <p>用户自建部署 OlyTheaterRelay 实例，填入自定义域名与自定义 Signing Secret。</p>
+          <span class="mode-code">customRelay</span>
+        </article>
+        <article class="mode-card">
+          <div class="mode-tag">可选</div>
+          <h3>直连模式</h3>
+          <p>直连 <code>api.themoviedb.org/3</code> 与 <code>image.tmdb.org/t/p</code>，使用用户自带的 TMDB Read Access Token。</p>
+          <span class="mode-code">directWithUserToken</span>
+        </article>
+      </div>
+    </section>
+
+    <section id="signing" class="section">
+      <div class="section-head">
+        <p class="section-kicker">02 — Signing</p>
+        <h2>请求签名协议</h2>
+        <p class="section-lede">所有 <code>/v1/tmdb/*</code> 与 <code>/v1/img/*</code> 请求必须携带以下 5 个请求头。</p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Header</th><th>格式与约束</th><th>示例</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>X-Oly-Key-Id</code></td><td>密钥版本号</td><td><code>v1</code></td></tr>
+            <tr><td><code>X-Oly-Timestamp</code></td><td>当前校准后 Unix 时间戳（整数秒）</td><td><code>1798115000</code></td></tr>
+            <tr><td><code>X-Oly-Nonce</code></td><td>每次请求全新生成的随机 UUID（小写，无重复）</td><td><code>7f4c9a12-3b6e-4d8a-9c21-8a1f2e3b4c5d</code></td></tr>
+            <tr><td><code>X-Oly-Client-Id</code></td><td>App 首次安装生成的持久 UUID（存 Keychain）</td><td><code>2c1a9f00-1122-4333-8444-5566778899aa</code></td></tr>
+            <tr><td><code>X-Oly-Signature</code></td><td>Base64URL（无 <code>=</code> 填充）编码的 HMAC-SHA256 摘要</td><td><code>K9x2mP...</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="signing-grid">
+        <div class="panel">
+          <h3>规范签名串</h3>
+          <p>服务端与客户端必须按以下完全一致的规则拼接待签名 UTF-8 字符串：</p>
+          <pre class="code-block" data-copyable><code>canonicalString =
+  HTTP_METHOD + "\n" +
+  URL_PATH + "\n" +
+  SORTED_QUERY_STRING + "\n" +
+  X_OLY_TIMESTAMP + "\n" +
+  X_OLY_NONCE + "\n" +
+  X_OLY_CLIENT_ID</code></pre>
+          <ul class="rule-list">
+            <li><strong>HTTP_METHOD</strong>：固定大写，如 <code>GET</code>。</li>
+            <li><strong>URL_PATH</strong>：以 <code>/</code> 开头的规范路径，不含域名与 Query。</li>
+            <li><strong>SORTED_QUERY_STRING</strong>：按 key 的 ASCII 字节序升序排列（同 key 按 value 升序），键值按 RFC 3986 百分比编码后以 <code>&amp;</code> 拼接；无参数时为空字符串，但前后的 <code>\n</code> 必须保留。</li>
+            <li><strong>其余三行</strong>：与请求头完全一致。</li>
+          </ul>
+        </div>
+
+        <div class="panel code-panel">
+          <div class="tabs" role="tablist" aria-label="签名示例">
+            <button class="tab is-active" role="tab" aria-selected="true" data-tab="swift">Swift</button>
+            <button class="tab" role="tab" aria-selected="false" data-tab="js">JavaScript</button>
+            <button class="tab" role="tab" aria-selected="false" data-tab="wire">签名串示例</button>
+          </div>
+          <div class="tab-panel is-active" data-panel="swift">
+            <pre class="code-block" data-copyable><code>import CryptoKit
+import Foundation
+
+nonisolated enum RelayRequestSigner {
+  static func sign(
+    request: inout URLRequest,
+    keyID: String,
+    secret: Data,
+    clientID: String,
+    clockOffsetSeconds: TimeInterval = 0
+  ) {
+    guard let url = request.url,
+          let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    else { return }
+
+    let method = (request.httpMethod ?? "GET").uppercased()
+    let path = components.percentEncodedPath
+    let sortedQuery = canonicalSortedQuery(from: components.queryItems ?? [])
+    let timestamp = String(Int((Date.now.timeIntervalSince1970 + clockOffsetSeconds).rounded()))
+    let nonce = UUID().uuidString.lowercased()
+
+    let canonical = [method, path, sortedQuery, timestamp, nonce, clientID].joined(separator: "\n")
+    let mac = HMAC&lt;SHA256&gt;.authenticationCode(
+      for: Data(canonical.utf8),
+      using: SymmetricKey(data: secret)
+    )
+    let signature = Data(mac)
+      .base64EncodedString()
+      .replacingOccurrences(of: "+", with: "-")
+      .replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+
+    request.setValue(keyID, forHTTPHeaderField: "X-Oly-Key-Id")
+    request.setValue(timestamp, forHTTPHeaderField: "X-Oly-Timestamp")
+    request.setValue(nonce, forHTTPHeaderField: "X-Oly-Nonce")
+    request.setValue(clientID, forHTTPHeaderField: "X-Oly-Client-Id")
+    request.setValue(signature, forHTTPHeaderField: "X-Oly-Signature")
+  }
+
+  private static func canonicalSortedQuery(from items: [URLQueryItem]) -> String {
+    guard !items.isEmpty else { return "" }
+    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+    return items
+      .map { item -&gt; (String, String) in
+        let k = item.name.addingPercentEncoding(withAllowedCharacters: allowed) ?? item.name
+        let v = (item.value ?? "").addingPercentEncoding(withAllowedCharacters: allowed) ?? (item.value ?? "")
+        return (k, v)
+      }
+      .sorted { lhs, rhs in
+        lhs.0 != rhs.0 ? lhs.0 &lt; rhs.0 : lhs.1 &lt; rhs.1
+      }
+      .map { "\($0.0)=\($0.1)" }
+      .joined(separator: "&amp;")
+  }
+}</code></pre>
+          </div>
+          <div class="tab-panel" data-panel="js">
+            <pre class="code-block" data-copyable><code>async function signRequest(url, secret, keyId, clientId) {
+  const u = new URL(url, location.origin);
+  const enc = (s) =&gt; encodeURIComponent(s)
+    .replace(/[!'()*]/g, (c) =&gt; "%" + c.charCodeAt(0).toString(16).toUpperCase());
+  const pairs = [...u.searchParams.entries()]
+    .map(([k, v]) =&gt; [enc(k), enc(v)])
+    .sort((a, b) =&gt; a[0] !== b[0] ? (a[0] &lt; b[0] ? -1 : 1) : (a[1] &lt; b[1] ? -1 : a[1] &gt; b[1] ? 1 : 0));
+  const query = pairs.map(([k, v]) =&gt; `${k}=${v}`).join("&amp;");
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const nonce = crypto.randomUUID();
+  const canonical = ["GET", u.pathname, query, timestamp, nonce, clientId].join("\n");
+
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(canonical)));
+  const signature = btoa(String.fromCharCode(...mac))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+  return {
+    "X-Oly-Key-Id": keyId,
+    "X-Oly-Timestamp": timestamp,
+    "X-Oly-Nonce": nonce,
+    "X-Oly-Client-Id": clientId,
+    "X-Oly-Signature": signature,
+  };
+}</code></pre>
+          </div>
+          <div class="tab-panel" data-panel="wire">
+            <pre class="code-block" data-copyable><code>GET
+/v1/tmdb/movie/693134
+append_to_response=credits%2Cimages%2Cvideos&amp;language=zh-CN
+1798115000
+7f4c9a12-3b6e-4d8a-9c21-8a1f2e3b4c5d
+2c1a9f00-1122-4333-8444-5566778899aa</code></pre>
+            <p class="panel-note">时间戳偏差超过 ±60 秒返回 <code>ERR_TIMESTAMP_EXPIRED</code> 与 <code>serverTime</code>，客户端据此校准时钟偏移后以全新 Nonce 重试一次。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="routes" class="section">
+      <div class="section-head">
+        <p class="section-kicker">03 — Routes</p>
+        <h2>接口目录</h2>
+        <p class="section-lede">仅开放只读 <code>GET</code> 接口；其余方法返回 <code>405</code>，未在白名单内的路径返回 <code>403</code>。</p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Relay 路由</th><th>上游 TMDB 路径</th><th>用途</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>GET /v1/tmdb/configuration</code></td><td><code>/3/configuration</code></td><td>图片基础配置与支持语言</td></tr>
+            <tr><td><code>GET /v1/tmdb/genre/{movie|tv}/list</code></td><td><code>/3/genre/{type}/list</code></td><td>电影/剧集类型字典</td></tr>
+            <tr><td><code>GET /v1/tmdb/trending/{all|movie|tv}/{day|week}</code></td><td><code>/3/trending/{type}/{window}</code></td><td>首页趋势榜</td></tr>
+            <tr><td><code>GET /v1/tmdb/movie/{popular|top_rated|now_playing|upcoming}</code></td><td><code>/3/movie/{list}</code></td><td>电影榜单</td></tr>
+            <tr><td><code>GET /v1/tmdb/tv/{popular|top_rated|on_the_air|airing_today}</code></td><td><code>/3/tv/{list}</code></td><td>剧集榜单</td></tr>
+            <tr><td><code>GET /v1/tmdb/discover/{movie|tv}</code></td><td><code>/3/discover/{type}</code></td><td>完整电影/剧集库多维筛选</td></tr>
+            <tr><td><code>GET /v1/tmdb/movie/{id}</code></td><td><code>/3/movie/{id}</code></td><td>电影详情（支持白名单 <code>append_to_response</code>）</td></tr>
+            <tr><td><code>GET /v1/tmdb/tv/{id}</code></td><td><code>/3/tv/{id}</code></td><td>剧集详情</td></tr>
+            <tr><td><code>GET /v1/tmdb/tv/{id}/season/{season_number}</code></td><td><code>/3/tv/{id}/season/{n}</code></td><td>季与分集详情</td></tr>
+            <tr><td><code>GET /v1/tmdb/collection/{id}</code></td><td><code>/3/collection/{id}</code></td><td>系列合集详情</td></tr>
+            <tr><td><code>GET /v1/tmdb/person/{id}</code></td><td><code>/3/person/{id}</code></td><td>人物详情与作品集</td></tr>
+            <tr><td><code>GET /v1/tmdb/search/{multi|movie|tv|person|collection}</code></td><td><code>/3/search/{type}</code></td><td>全局搜索</td></tr>
+            <tr><td><code>GET /v1/tmdb/find/{external_id}</code></td><td><code>/3/find/{external_id}</code></td><td>IMDb ID 反查 TMDB ID</td></tr>
+            <tr><td><code>GET /v1/img/{size}/{file}</code></td><td><code>image.tmdb.org/t/p/{size}/{file}</code></td><td>海报与剧照加速（仅白名单尺寸）</td></tr>
+            <tr><td><code>GET /health</code></td><td>—</td><td>健康检查与时钟基准（无需签名）</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout-grid">
+        <div class="callout">
+          <h4>路径参数校验</h4>
+          <p><code>{id}</code> 与 <code>{season_number}</code> 匹配 <code>^\d{1,9}$</code>；<code>{external_id}</code> 匹配 <code>^(tt\d{5,12}|\d{1,9})$</code>。</p>
+        </div>
+        <div class="callout">
+          <h4>响应诊断头</h4>
+          <p><code>X-Oly-Cache</code>（<code>HIT-MEM</code> / <code>HIT-DISK</code> / <code>STALE</code> / <code>MISS</code> / <code>BYPASS</code>）、<code>X-Oly-Server-Time</code>、<code>X-Oly-Request-Id</code>。</p>
+        </div>
+        <div class="callout">
+          <h4>图片鉴权</h4>
+          <p>图片请求校验时间窗与签名，但不消耗一次性 Nonce；命中本地磁盘缓存时直接返回，支持条件请求。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="images" class="section">
+      <div class="section-head">
+        <p class="section-kicker">04 — Images</p>
+        <h2>图片尺寸白名单</h2>
+        <p class="section-lede">显式禁止 <code>original</code> 原图，杜绝大体积带宽被刷。客户端请按 UI 场景收敛尺寸。</p>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>UI 场景</th><th>请求尺寸</th><th>典型单图体积</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>演职员头像 / 列表小缩略图</td><td><code>w185</code></td><td>~15 KB</td></tr>
+            <tr><td>电影/剧集海报墙卡片（2:3）</td><td><code>w342</code></td><td>~40 KB</td></tr>
+            <tr><td>详情页主海报 / 合集海报</td><td><code>w500</code></td><td>~80 KB</td></tr>
+            <tr><td>分集剧照（16:9） / 继续观看卡片</td><td><code>w780</code></td><td>~110 KB</td></tr>
+            <tr><td>详情页顶部背景剧照 / Hero Banner</td><td><code>w1280</code></td><td>~220 KB</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="errors" class="section">
+      <div class="section-head">
+        <p class="section-kicker">05 — Errors</p>
+        <h2>错误码与自动恢复</h2>
+        <p class="section-lede">所有异常均返回统一 JSON 结构：<code>{"error":{"code","message","serverTime"}}</code>。</p>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>HTTP</th><th>错误码</th><th>含义</th><th>客户端处理策略</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="status-code is-warn">401</span></td><td><code>ERR_TIMESTAMP_EXPIRED</code></td><td>系统时间与服务端偏差超过 ±60 秒</td><td>读取 <code>serverTime</code> 计算 <code>clockOffsetSeconds</code>，用新 Nonce 重新签名并静默重试 1 次</td></tr>
+            <tr><td><span class="status-code is-warn">401</span></td><td><code>ERR_NONCE_REPLAYED</code></td><td>同一 Nonce 被重复使用</td><td>绝不复用旧请求；重试时必须生成全新 Nonce 并重新签名</td></tr>
+            <tr><td><span class="status-code is-warn">401</span></td><td><code>ERR_INVALID_SIGNATURE</code></td><td>签名不匹配或密钥版本已废弃</td><td>检查旧版 App 密钥是否下线，提示更新或核对自定义中转密钥</td></tr>
+            <tr><td><span class="status-code">403</span></td><td><code>ERR_PATH_NOT_ALLOWED</code></td><td>请求了未在白名单内的路径或图片尺寸</td><td>客户端逻辑缺陷，记录告警日志</td></tr>
+            <tr><td><span class="status-code">404</span></td><td><code>ERR_NOT_FOUND</code></td><td>上游 TMDB 无此资源</td><td>展示空状态，勿反复重试（服务端负缓存 5 分钟）</td></tr>
+            <tr><td><span class="status-code">429</span></td><td><code>ERR_RATE_LIMITED</code></td><td>触发客户端/IP 限流或上游 TMDB 429</td><td>尊重 <code>Retry-After</code> 响应头，执行指数退避重试</td></tr>
+            <tr><td><span class="status-code is-danger">502 / 504</span></td><td><code>ERR_UPSTREAM_UNAVAILABLE</code></td><td>上游 TMDB 不可达且无过期缓存可降级</td><td>展示本地磁盘缓存并提示用户稍后重试</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        <span class="brand-text">OlyTheater<em>Relay</em></span>
+        <p class="footer-note">Self-hosted TMDB relay for OlyTheater.</p>
+      </div>
+      <p class="attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    </div>
+  </footer>
+
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

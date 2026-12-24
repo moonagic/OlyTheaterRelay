@@ -1,0 +1,14 @@
+# 本地开发密钥（复制为 .dev.vars，已被 .gitignore 忽略，严禁提交）
+#
+# 生成命令：
+#   openssl rand -base64 48
+#
+# 说明：
+# - SIGNING_SECRET_* 的字符串本身（UTF-8 字节）就是 HMAC-SHA256 密钥，
+#   客户端 Swift 端使用 Data(secret.utf8) 构造 SymmetricKey。
+# - TMDB_READ_ACCESS_TOKEN 为 TMDB API v3 的 Read Access Token（Bearer JWT）。
+
+TMDB_READ_ACCESS_TOKEN="<your-tmdb-read-access-token>"
+SIGNING_SECRET_CURRENT="<openssl rand -base64 48>"
+SIGNING_SECRET_PREVIOUS=""
+IMG_TOKEN_SECRET="<openssl rand -base64 48>"

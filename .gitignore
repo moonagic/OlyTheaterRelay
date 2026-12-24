@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+/data/
+/bin/
+olytheater-relay
+dist/
+coverage/
+*.log
+.DS_Store
+.omc/

@@ -66,8 +66,10 @@ make run
 
 ## systemd 部署
 
+完整部署文档（交叉编译、服务器初始化、反向代理、验证、升级回滚、密钥轮换、故障排查）见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)。快速步骤如下：
+
 ```bash
-go build -trimpath -ldflags="-s -w" -o bin/olytheater-relay ./cmd/relay
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 make build
 
 sudo useradd --system --home /opt/olytheater-relay --shell /usr/sbin/nologin olytheater
 sudo mkdir -p /opt/olytheater-relay /etc/olytheater-relay /var/lib/olytheater-relay

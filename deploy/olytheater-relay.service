@@ -1,0 +1,31 @@
+[Unit]
+Description=OlyTheaterRelay - TMDB read-only relay for OlyTheater
+Documentation=https://github.com/your-org/OlyTheaterRelay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=olytheater
+Group=olytheater
+WorkingDirectory=/opt/olytheater-relay
+EnvironmentFile=/etc/olytheater-relay/env
+ExecStart=/opt/olytheater-relay/olytheater-relay
+Restart=on-failure
+RestartSec=3
+
+# 基础加固
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/olytheater-relay
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
