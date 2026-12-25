@@ -109,7 +109,7 @@ location / {
 
 仅开放只读 `GET`，完整列表见门户页 `/`。
 
-- JSON：`/v1/tmdb/configuration`、`/v1/tmdb/genre/{movie|tv}/list`、`/v1/tmdb/trending/{all|movie|tv}/{day|week}`、`/v1/tmdb/movie/{popular|top_rated|now_playing|upcoming}`、`/v1/tmdb/tv/{popular|top_rated|on_the_air|airing_today}`、`/v1/tmdb/discover/{movie|tv}`、`/v1/tmdb/movie/{id}`、`/v1/tmdb/tv/{id}`、`/v1/tmdb/tv/{id}/season/{n}`、`/v1/tmdb/collection/{id}`、`/v1/tmdb/person/{id}`、`/v1/tmdb/search/{multi|movie|tv|person|collection}`、`/v1/tmdb/find/{external_id}`
+- JSON：`/v1/tmdb/configuration`、`/v1/tmdb/genre/{movie|tv}/list`、`/v1/tmdb/trending/{all|movie|tv}/{day|week}`、`/v1/tmdb/movie/{popular|top_rated|now_playing|upcoming}`、`/v1/tmdb/tv/{popular|top_rated|on_the_air|airing_today}`、`/v1/tmdb/discover/{movie|tv}`、`/v1/tmdb/movie/{id}`、`/v1/tmdb/tv/{id}`、`/v1/tmdb/tv/{id}/season/{n}`、`/v1/tmdb/collection/{id}`、`/v1/tmdb/person/{id}`、`/v1/tmdb/person/{id}/combined_credits`、`/v1/tmdb/search/{multi|movie|tv|person|collection}`、`/v1/tmdb/find/{external_id}`
 - 图片：`/v1/img/{w185|w342|w500|w780|w1280}/{file}`
 - 健康检查：`/health`（无需签名）
 - 门户页：`/`

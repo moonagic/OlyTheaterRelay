@@ -64,6 +64,7 @@ Worker **绝不做无限制全路径透明反代**，仅允许 `OlyTheater` 业�
 | `GET /v1/tmdb/tv/{id}/season/{season_number}` | `/3/tv/{id}/season/{n}` | 季与分集详情 |
 | `GET /v1/tmdb/collection/{id}` | `/3/collection/{id}` | 系列合集详情 |
 | `GET /v1/tmdb/person/{id}` | `/3/person/{id}` | 人物详情与作品集 |
+| `GET /v1/tmdb/person/{id}/combined_credits` | `/3/person/{id}/combined_credits` | 人物全部电影与剧集作品集 |
 | `GET /v1/tmdb/search/{multi\|movie\|tv\|person\|collection}` | `/3/search/{type}` | 全局搜索 |
 | `GET /v1/tmdb/find/{external_id}` | `/3/find/{external_id}` | IMDb ID 反查 TMDB ID |
 
@@ -95,7 +96,7 @@ Worker **绝不做无限制全路径透明反代**，仅允许 `OlyTheater` 业�
    - 将客户端可能传来的变体收敛到有限标准集合（如 `zh-Hans` / `zh-Hans-CN` / `zh-CN` → 统一归一为 `zh-CN`；`zh-Hant` / `zh-TW` / `zh-HK` → `zh-TW`；`en` / `en-GB` / `en-US` → `en-US`；其余回落 `en-US` 或白名单 12 语言）。
    - **效果**：避免几十种 locale 变体把缓存切碎，命中率直接提升 3~5 倍。
 5. **复合参数值排序与去重**：
-   - `append_to_response=videos,credits,images` 归一化为 `append_to_response=credits,images,videos`（并限制仅允许白名单子字段：`credits,images,videos,external_ids,recommendations,similar,release_dates,content_ratings`）；
+   - `append_to_response=videos,credits,images` 归一化为 `append_to_response=credits,images,videos`（并限制仅允许白名单子字段：`credits,combined_credits,movie_credits,tv_credits,images,videos,external_ids,recommendations,similar,release_dates,content_ratings`）；
    - `with_genres=878,28` 归一化为 `with_genres=28,878`；
    - `query` 搜索词执行 `trim()` + 连续空格折叠 + 小写化。
 6. **默认值显式归一与翻页上限**：
@@ -123,7 +124,7 @@ Worker **绝不做无限制全路径透明反代**，仅允许 `OlyTheater` 业�
 | `/movie/{popular\|top_rated\|now_playing\|upcoming}`、`/tv/{popular\|...}` | 3 小时 | 6 小时 | 1 小时 | 榜单类接口 |
 | `/discover/*`（`page <= 5`） | 2 小时 | 4 小时 | 1 小时 | 前 5 页高频翻页走 L1+L2 |
 | `/discover/*`（`page > 5`） | 1 小时 | 不写 KV | 30 分钟 | 长尾翻页仅走 L1，节约 KV 写入配额 |
-| `/movie/{id}`、`/tv/{id}`、`/collection/{id}`、`/person/{id}` | 24 小时 | 7 天 | 12 小时 | 详情页复用度极高，TMDB 变更频率低 |
+| `/movie/{id}`、`/tv/{id}`、`/collection/{id}`、`/person/{id}`、`/person/{id}/combined_credits` | 24 小时 | 7 天 | 12 小时 | 详情页复用度极高，TMDB 变更频率低 |
 | `/tv/{id}/season/{n}` | 12 小时 | 3 天 | 6 小时 | 连载剧可能更新新集，TTL 略短于电影 |
 | `/search/*`、`/find/*` | 15 分钟 | 不写 KV | 10 分钟 | 长尾输入分散，仅走 L1 即可 |
 | 图片 `/v1/img/{size}/{file}` | 30 天 | 不写 KV | — | TMDB 图片路径含哈希且不可变，设置 `immutable` |

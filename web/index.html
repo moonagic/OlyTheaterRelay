@@ -45,7 +45,7 @@
         </div>
 
         <dl class="hero-stats">
-          <div><dt>13</dt><dd>白名单 TMDB 路由</dd></div>
+          <div><dt>14</dt><dd>白名单 TMDB 路由</dd></div>
           <div><dt>±60s</dt><dd>时间窗 + 一次性 Nonce</dd></div>
           <div><dt>HMAC</dt><dd>SHA-256 常量时间验签</dd></div>
           <div><dt>2 级</dt><dd>内存 + 磁盘缓存</dd></div>
@@ -257,6 +257,7 @@ append_to_response=credits%2Cimages%2Cvideos&amp;language=zh-CN
             <tr><td><code>GET /v1/tmdb/tv/{id}/season/{season_number}</code></td><td><code>/3/tv/{id}/season/{n}</code></td><td>季与分集详情</td></tr>
             <tr><td><code>GET /v1/tmdb/collection/{id}</code></td><td><code>/3/collection/{id}</code></td><td>系列合集详情</td></tr>
             <tr><td><code>GET /v1/tmdb/person/{id}</code></td><td><code>/3/person/{id}</code></td><td>人物详情与作品集</td></tr>
+            <tr><td><code>GET /v1/tmdb/person/{id}/combined_credits</code></td><td><code>/3/person/{id}/combined_credits</code></td><td>人物全部电影与剧集作品集</td></tr>
             <tr><td><code>GET /v1/tmdb/search/{multi|movie|tv|person|collection}</code></td><td><code>/3/search/{type}</code></td><td>全局搜索</td></tr>
             <tr><td><code>GET /v1/tmdb/find/{external_id}</code></td><td><code>/3/find/{external_id}</code></td><td>IMDb ID 反查 TMDB ID</td></tr>
             <tr><td><code>GET /v1/img/{size}/{file}</code></td><td><code>image.tmdb.org/t/p/{size}/{file}</code></td><td>海报与剧照加速（仅白名单尺寸）</td></tr>

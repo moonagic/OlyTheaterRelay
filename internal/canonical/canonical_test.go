@@ -26,6 +26,7 @@ func TestResolveTMDB(t *testing.T) {
 		{"/v1/tmdb/tv/123/season/2", "/tv/123/season/2", CategorySeason},
 		{"/v1/tmdb/collection/10", "/collection/10", CategoryDetail},
 		{"/v1/tmdb/person/42", "/person/42", CategoryDetail},
+		{"/v1/tmdb/person/42/combined_credits", "/person/42/combined_credits", CategoryDetail},
 		{"/v1/tmdb/search/multi", "/search/multi", CategorySearch},
 		{"/v1/tmdb/search/collection", "/search/collection", CategorySearch},
 		{"/v1/tmdb/find/tt0133093", "/find/tt0133093", CategorySearch},
@@ -51,6 +52,10 @@ func TestResolveTMDB(t *testing.T) {
 		"/v1/tmdb/movie/123/extra",
 		"/v1/tmdb/tv/123/season/x",
 		"/v1/tmdb/tv/123/season/1/extra",
+		"/v1/tmdb/person/abc/combined_credits",
+		"/v1/tmdb/person/1234567890/combined_credits",
+		"/v1/tmdb/person/42/movie_credits",
+		"/v1/tmdb/person/42/combined_credits/extra",
 		"/v1/tmdb/search/foo",
 		"/v1/tmdb/find/bad",
 		"/v1/tmdb/genre/person/list",
@@ -121,6 +126,27 @@ func TestCanonicalizeAppendAndSearch(t *testing.T) {
 		t.Fatalf("got %q want %q", got, want)
 	}
 
+	pr, _ := ResolveTMDB("/v1/tmdb/person/525")
+	personCases := []struct {
+		raw  string
+		want string
+	}{
+		{"language=zh-CN&append_to_response=combined_credits", "append_to_response=combined_credits&language=zh-CN"},
+		{"language=zh-CN&append_to_response=credits,combined_credits", "append_to_response=combined_credits%2Ccredits&language=zh-CN"},
+		{"language=zh-CN&append_to_response=tv_credits,movie_credits,combined_credits,movie_credits,evil", "append_to_response=combined_credits%2Cmovie_credits%2Ctv_credits&language=zh-CN"},
+		{"language=zh-Hans&append_to_response=%20TV_CREDITS%20,%20Combined_Credits%20,%20credits%20", "append_to_response=combined_credits%2Ccredits%2Ctv_credits&language=zh-CN"},
+	}
+	for _, tc := range personCases {
+		pairs, err := ParseRawQuery(tc.raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := CanonicalizeQuery(pr, pairs)
+		if got != tc.want {
+			t.Errorf("person raw %q:\n got %q\nwant %q", tc.raw, got, tc.want)
+		}
+	}
+
 	sr, _ := ResolveTMDB("/v1/tmdb/search/multi")
 	pairs, _ = ParseRawQuery("query=%20%20Dune%20%20Part%20TWO%20&page=2")
 	got, _ = CanonicalizeQuery(sr, pairs)
@@ -149,5 +175,38 @@ func TestCanonicalizeCacheKeyAndPolicy(t *testing.T) {
 	}
 	if _, err := Canonicalize(r, "/v1/tmdb/discover/movie", "query=%zz"); err == nil {
 		t.Fatal("expected invalid escape error")
+	}
+
+	// Person detail with reordered/duplicated append_to_response shares the same cache key.
+	pr, ok := ResolveTMDB("/v1/tmdb/person/525")
+	if !ok {
+		t.Fatal("expected /v1/tmdb/person/525 valid")
+	}
+	p1, err := Canonicalize(pr, "/v1/tmdb/person/525", "language=zh-CN&append_to_response=credits,combined_credits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, err := Canonicalize(pr, "/v1/tmdb/person/525", "append_to_response=combined_credits,credits,combined_credits&language=zh-Hans-CN")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p1.CacheKey != p2.CacheKey {
+		t.Fatalf("person cache keys differ:\n%q\n%q", p1.CacheKey, p2.CacheKey)
+	}
+
+	// /person/{id}/combined_credits reuses /person/{id} detail cache policy (24h fresh / 7d+12h stale / persist).
+	pcr, ok := ResolveTMDB("/v1/tmdb/person/17419/combined_credits")
+	if !ok {
+		t.Fatal("expected /v1/tmdb/person/17419/combined_credits valid")
+	}
+	pc, err := Canonicalize(pcr, "/v1/tmdb/person/17419/combined_credits", "language=zh-CN")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pc.Policy != p1.Policy {
+		t.Fatalf("person combined_credits policy = %+v, want %+v", pc.Policy, p1.Policy)
+	}
+	if !pc.Policy.Persist || pc.Policy.FreshSeconds != 24*3600 || pc.Policy.StaleSeconds != 7*24*3600+12*3600 {
+		t.Fatalf("unexpected person combined_credits policy: %+v", pc.Policy)
 	}
 }

@@ -303,6 +303,71 @@ func TestTMDBCacheHitAndLanguageBucketing(t *testing.T) {
 	}
 }
 
+func TestPersonDetailsAndCombinedCredits(t *testing.T) {
+	var calls atomic.Int32
+	var lastPath, lastQuery string
+	env := newEnv(t, func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		lastPath = r.URL.Path
+		lastQuery = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/person/17419/combined_credits" {
+			w.Write([]byte(`{"id":17419,"cast":[{"id":1396,"media_type":"tv"},{"id":49026,"media_type":"movie"}],"crew":[]}`))
+			return
+		}
+		w.Write([]byte(`{"id":525,"combined_credits":{"cast":[{"id":1,"media_type":"movie"},{"id":2,"media_type":"tv"}],"crew":[]}}`))
+	}, envOptions{})
+
+	// Person detail with combined_credits.
+	w := env.get("/v1/tmdb/person/17419?language=zh-CN&append_to_response=combined_credits")
+	if w.Code != 200 || w.Header().Get("X-Oly-Cache") != relay.CacheMiss {
+		t.Fatalf("person 17419 failed: %d cache=%s body=%s", w.Code, w.Header().Get("X-Oly-Cache"), w.Body.String())
+	}
+	if lastPath != "/person/17419" || lastQuery != "append_to_response=combined_credits&language=zh-CN" {
+		t.Fatalf("upstream got path=%q query=%q", lastPath, lastQuery)
+	}
+
+	// Person detail with credits,combined_credits -> normalized & cached across order variations.
+	w = env.get("/v1/tmdb/person/525?language=zh-CN&append_to_response=credits,combined_credits")
+	if w.Code != 200 || w.Header().Get("X-Oly-Cache") != relay.CacheMiss {
+		t.Fatalf("person 525 failed: %d cache=%s body=%s", w.Code, w.Header().Get("X-Oly-Cache"), w.Body.String())
+	}
+	if lastPath != "/person/525" || lastQuery != "append_to_response=combined_credits%2Ccredits&language=zh-CN" {
+		t.Fatalf("upstream got path=%q query=%q", lastPath, lastQuery)
+	}
+
+	w = env.get("/v1/tmdb/person/525?append_to_response=combined_credits,credits,combined_credits&language=zh-Hans-CN")
+	if w.Code != 200 || w.Header().Get("X-Oly-Cache") != relay.CacheHitMem {
+		t.Fatalf("person 525 second request should hit cache: %d cache=%s", w.Code, w.Header().Get("X-Oly-Cache"))
+	}
+
+	// Dedicated /person/{id}/combined_credits route.
+	w = env.get("/v1/tmdb/person/17419/combined_credits?language=zh-CN")
+	if w.Code != 200 || w.Header().Get("X-Oly-Cache") != relay.CacheMiss {
+		t.Fatalf("person combined_credits failed: %d cache=%s body=%s", w.Code, w.Header().Get("X-Oly-Cache"), w.Body.String())
+	}
+	if lastPath != "/person/17419/combined_credits" || lastQuery != "language=zh-CN" {
+		t.Fatalf("upstream got path=%q query=%q", lastPath, lastQuery)
+	}
+	if !strings.Contains(w.Body.String(), `"media_type":"tv"`) || !strings.Contains(w.Body.String(), `"media_type":"movie"`) {
+		t.Fatalf("unexpected combined_credits body: %s", w.Body.String())
+	}
+
+	w = env.get("/v1/tmdb/person/17419/combined_credits?language=zh-Hans")
+	if w.Code != 200 || w.Header().Get("X-Oly-Cache") != relay.CacheHitMem {
+		t.Fatalf("person combined_credits second request should hit cache: %d cache=%s", w.Code, w.Header().Get("X-Oly-Cache"))
+	}
+	if calls.Load() != 3 {
+		t.Fatalf("upstream calls = %d, want 3", calls.Load())
+	}
+
+	// Disallowed person sub-route still returns 403.
+	w = env.get("/v1/tmdb/person/17419/unknown")
+	if w.Code != 403 || decodeError(t, w).Error.Code != CodePathNotAllowed {
+		t.Fatalf("disallowed person sub-route should 403, got %d %s", w.Code, w.Body.String())
+	}
+}
+
 func TestTMDBErrorsAndNegativeCache(t *testing.T) {
 	var status atomic.Int32
 	var calls atomic.Int32

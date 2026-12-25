@@ -126,6 +126,9 @@ func ResolveTMDB(path string) (Route, bool) {
 		if len(segs) == 2 && idRe.MatchString(segs[1]) {
 			return Route{UpstreamPath: "/person/" + segs[1], Category: CategoryDetail}, true
 		}
+		if len(segs) == 3 && idRe.MatchString(segs[1]) && segs[2] == "combined_credits" {
+			return Route{UpstreamPath: "/person/" + segs[1] + "/combined_credits", Category: CategoryDetail}, true
+		}
 	case "search":
 		if len(segs) == 2 && oneOf(segs[1], "multi", "movie", "tv", "person", "collection") {
 			return Route{
@@ -255,7 +258,8 @@ var allowedParams = map[string]struct{}{
 }
 
 var appendAllowed = map[string]struct{}{
-	"credits": {}, "images": {}, "videos": {}, "external_ids": {},
+	"credits": {}, "combined_credits": {}, "movie_credits": {}, "tv_credits": {},
+	"images": {}, "videos": {}, "external_ids": {},
 	"recommendations": {}, "similar": {}, "release_dates": {}, "content_ratings": {},
 }
 
